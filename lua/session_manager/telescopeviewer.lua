@@ -125,7 +125,9 @@ function M.sessions(opts)
 				help_float_close()
 				actions.close(prompt_bufnr)
 				if entry and entry.data then
-					SM.restore(entry.data)
+					vim.schedule(function()
+						SM.restore(entry.data)
+					end)
 				end
 			end)
 

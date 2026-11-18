@@ -382,11 +382,11 @@ function M.restore(session_or_name)
 
 		-- Wczytanie shada przed plikiem sesji
 		if shada_file and vim.fn.filereadable(shada_file) == 1 then
-			vim.cmd("rshada " .. utils.escape(shada_file))
+			vim.cmd("silent! rshada! " .. utils.escape(shada_file))
 		end
 
-		-- Wczytanie pliku sesji
-		vim.cmd("source " .. utils.escape(session_file))
+		-- Wczytanie pliku sesji (silent! zapobiega hit-enter prompt)
+		vim.cmd("silent! source " .. utils.escape(session_file))
 
 		-- Przywrócenie małych markerów
 		M.restore_small_marks(session_name)
