@@ -9,8 +9,7 @@ M.current_session = nil
 local default_opts = {
 	base_dir = utils.join_path(vim.fn.stdpath("data"), "sessions"),
 	extra_dirs = {
-		utils.join_
-path(vim.fn.stdpath("data"), "auto-sessions"),
+		utils.join_path(vim.fn.stdpath("data"), "auto-sessions"),
 		utils.join_path(vim.fn.stdpath("data"), "persisted"),
 	},
 	help_mode = "notify", -- "notify" | "float" | "preview"
