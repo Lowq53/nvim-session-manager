@@ -203,7 +203,7 @@ function M.get_all_sessions()
 		if vim.fn.isdirectory(norm_dir) == 1 then
 			-- Wzorcowy glob Neovim działający bezbłędnie na Linux, Windows i macOS
 			local glob_pattern = utils.join_path(norm_dir, "*.mks"):gsub("\\", "/")
-			local session_files = vim.fn.glob(glob_pattern, 1, 1)
+			local session_files = vim.fn.glob(globpath(), 1, 1)
 
 			for _, file_path in ipairs(session_files) do
 				local norm_file = utils.normalize_path(file_path)
