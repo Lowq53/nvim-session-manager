@@ -412,43 +412,60 @@ end
 --- Usuwa sesję i wszystkie powiązane z nią pliki (.mks, .shada, .marks.json, .marks.lua)
 --- @param session table|string
 function M.delete_session(session)
-	if type(session) == "table" and session.is_persisted then
-		if vim.fn.filereadable(session.path) == 1 then
-			os.remove(session.path)
-		end
-		vim.notify("✅ Usunięto sesję persisted: " .. tostring(session.name), vim.log.levels.INFO)
-		return
-	end
+    if type(session) ~= "table" or not session.path or not session.name then
+        vim.notify("Nieprawidłowe dane sesji.", vim.log.levels.ERROR)
+        return false
+    end
 
-	if not path then
-		local base = get_session_base_path(name)
-		path = base .. ".mks"
-	end
+    local mks = session.path
+    local name = session.name
 
-	local mks = path
-	local shada = mks:gsub("%.mks$", ".shada")
-	local marks_json = get_marks_file(name)
-	local marks_lua = get_legacy_marks_file(name)
+    -- Remove persisted session
+    if session.is_persisted then
+        if vim.fn.filereadable(mks) == 1 then
+            local ok, err = os.remove(mks)
+            if not ok then
+                vim.notify("Nie udało się usunąć sesji: " .. tostring(err), vim.log.levels.ERROR)
+                return false
+            end
+        end
 
-	if vim.fn.filereadable(mks) == 1 then
-		os.remove(mks)
-	end
-	if vim.fn.filereadable(shada) == 1 then
-		os.remove(shada)
-	end
-	if vim.fn.filereadable(marks_json) == 1 then
-		os.remove(marks_json)
-	end
-	if vim.fn.filereadable(marks_lua) == 1 then
-		os.remove(marks_lua)
-	end
+        vim.notify("Usunięto sesję persisted: " .. name, vim.log.levels.INFO)
+        return true
+    end
 
-	if M.current_session == name then
-		M.current_session = nil
-		vim.opt.titlestring = ""
-	end
+    -- Derive related file paths from the exact session path
+    local shada = mks:gsub("%.mks$", ".shada")
+    local session_dir = vim.fn.fnamemodify(mks, ":h")
+    local marks_dir = session_dir .. "/marks"
 
-	vim.notify("✅ Usunięto sesję: " .. tostring(name), vim.log.levels.INFO)
+    local marks_json = marks_dir .. "/" .. name .. ".json"
+    local marks_lua = marks_dir .. "/" .. name .. ".lua"
+
+    -- Remove session files
+    local files = { mks, shada, marks_json, marks_lua }
+
+    for _, file in ipairs(files) do
+        if vim.fn.filereadable(file) == 1 then
+            local ok, err = os.remove(file)
+            if not ok then
+                vim.notify(
+                    "Nie udało się usunąć pliku: " .. file .. "\n" .. tostring(err),
+                    vim.log.levels.ERROR
+                )
+                return false
+            end
+        end
+    end
+
+    -- Clear current session state
+    if M.current_session == name then
+        M.current_session = nil
+        vim.opt.titlestring = ""
+    end
+
+    vim.notify("Usunięto sesję: " .. name, vim.log.levels.INFO)
+    return true
 end
 
 --- Zmienia nazwę sesji
