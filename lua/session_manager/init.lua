@@ -14,6 +14,7 @@ local default_opts = {
 	},
 	help_mode = "notify", -- "notify" | "float" | "preview"
 	default_keymaps = true, -- rejestruje domyślny skrót <leader>o do otwierania listy sesji
+	scan_nvim_cfg_sessions = true, -- przeszukuje wszystkie profile w nvim_cfg/*/sessions
 }
 
 M.options = vim.deepcopy(default_opts)
@@ -215,6 +216,10 @@ function M.get_all_sessions()
 					local timestamp = vim.fn.getftime(norm_file)
 					local formatted_date = os.date("%Y-%m-%d %H:%M", timestamp)
 					local dir_name = vim.fn.fnamemodify(norm_dir, ":t")
+					local parent_name = vim.fn.fnamemodify(norm_dir, ":h:t")
+					local dir_label = (dir_name == "sessions" and parent_name ~= "")
+							and (parent_name .. "/" .. dir_name)
+						or dir_name
 
 					table.insert(sessions_data, {
 						name = session_name,
@@ -223,7 +228,7 @@ function M.get_all_sessions()
 						is_persisted = false,
 						modified_time = timestamp,
 						modified = formatted_date,
-						display = string.format("%-20s %-16s (%s)", session_name, formatted_date, dir_name),
+						display = string.format("%-20s %-16s (%s)", session_name, formatted_date, dir_label),
 					})
 				end
 			end
@@ -507,6 +512,37 @@ function M.rename_session(old_name, new_name)
 	return true, "Sesja '" .. old_name .. "' została zmieniona na '" .. new_name .. "'."
 end
 
+--- Skanuje wszystkie katalogi `nvim_cfg/*/sessions` i dodaje je do listy wyszukiwania
+--- @param seen table
+--- @param search_dirs table
+local function add_nvim_cfg_session_dirs(seen, search_dirs)
+	local roots = {}
+	local data_dir = utils.normalize_path(vim.fn.stdpath("data"))
+	local data_parent = vim.fn.fnamemodify(data_dir, ":h")
+	if vim.fn.fnamemodify(data_parent, ":t") == "nvim_cfg" then
+		table.insert(roots, data_parent)
+	end
+
+	local default_nvim_cfg = utils.join_path(vim.fn.expand("~/.local/share"), "nvim_cfg")
+	if default_nvim_cfg ~= "" and not vim.tbl_contains(roots, default_nvim_cfg) then
+		table.insert(roots, default_nvim_cfg)
+	end
+
+	for _, root in ipairs(roots) do
+		if vim.fn.isdirectory(root) == 1 then
+			local pattern = utils.join_path(root, "*", "sessions"):gsub("\\", "/")
+			local found_dirs = vim.fn.glob(pattern, 1, 1)
+			for _, d in ipairs(found_dirs) do
+				local norm = utils.normalize_path(d)
+				if norm ~= "" and vim.fn.isdirectory(norm) == 1 and not seen[norm] then
+					seen[norm] = true
+					table.insert(search_dirs, norm)
+				end
+			end
+		end
+	end
+end
+
 --- Inicjalizacja pluginu (setup)
 --- @param opts table|nil
 function M.setup(opts)
@@ -540,6 +576,11 @@ function M.setup(opts)
 				table.insert(M.search_dirs, norm)
 			end
 		end
+	end
+
+	-- Przeszukaj wszystkie profile w nvim_cfg/*/sessions
+	if M.options.scan_nvim_cfg_sessions then
+		add_nvim_cfg_session_dirs(seen, M.search_dirs)
 	end
 
 	-- Rejestracja komend
