@@ -492,10 +492,7 @@ function M.delete_session(session)
 		if vim.fn.filereadable(file) == 1 then
 			local ok, err = os.remove(file)
 			if not ok then
-				vim.notify(
-					"Nie udało się usunąć pliku: " .. file .. "\n" .. tostring(err),
-					vim.log.levels.ERROR
-				)
+				vim.notify("Nie udało się usunąć pliku: " .. file .. "\n" .. tostring(err), vim.log.levels.ERROR)
 				return false
 			end
 		end
@@ -517,9 +514,7 @@ end
 function M.rename_session(old_session, new_name)
 	assert(old_session and new_name and new_name ~= "", "Wymagana jest stara i nowa nazwa!")
 
-	local old_name = type(old_session) == "table"
-		and (old_session.name or old_session.value)
-		or tostring(old_session)
+	local old_name = type(old_session) == "table" and (old_session.name or old_session.value) or tostring(old_session)
 	local old_base = get_session_base_path(old_session)
 	local old_mks = old_base .. ".mks"
 
@@ -582,33 +577,45 @@ end
 --- @param search_dirs table
 local function add_nvim_cfg_session_dirs(seen, search_dirs)
 	local roots = {}
-	local data_dir = utils.normalize_path(vim.fn.stdpath("data"))
-	local data_parent = vim.fn.fnamemodify(data_dir, ":h")
-	if vim.fn.fnamemodify(data_parent, ":t") == "nvim_cfg" then
-		table.insert(roots, data_parent)
+
+	-- Detect nvim_cfg from the active profile.
+	local config_dir = utils.normalize_path(vim.fn.stdpath("config"))
+	local config_parent = utils.normalize_path(vim.fn.fnamemodify(config_dir, ":h"))
+
+	if vim.fn.fnamemodify(config_parent, ":t") == "nvim_cfg" then
+		table.insert(roots, config_parent)
 	end
 
-	local default_nvim_cfg = utils.join_path(vim.fn.expand("~/.local/share"), "nvim_cfg")
-	if default_nvim_cfg ~= "" and not vim.tbl_contains(roots, default_nvim_cfg) then
-		table.insert(roots, default_nvim_cfg)
+	-- Linux fallback.
+	local linux_root = utils.join_path(vim.fn.expand("~/.local/share"), "nvim_cfg")
+
+	if vim.fn.isdirectory(linux_root) == 1 and not vim.tbl_contains(roots, linux_root) then
+		table.insert(roots, linux_root)
 	end
 
 	for _, root in ipairs(roots) do
 		if vim.fn.isdirectory(root) == 1 then
-			local pattern = utils.join_path(root, "*", "sessions"):gsub("\\", "/")
-			local found_dirs = vim.fn.glob(pattern, 1, 1)
-			for _, d in ipairs(found_dirs) do
-				local norm = utils.normalize_path(d)
-				if norm ~= "" and vim.fn.isdirectory(norm) == 1 and not seen[norm] then
-					seen[norm] = true
-					table.insert(search_dirs, norm)
+			-- Support profile-data and legacy profile layouts.
+			local patterns = {
+				utils.join_path(root, "*-data", "sessions"),
+				utils.join_path(root, "*", "sessions"),
+			}
+
+			for _, pattern in ipairs(patterns) do
+				local found_dirs = vim.fn.glob(pattern, false, true)
+
+				for _, dir in ipairs(found_dirs) do
+					local normalized = utils.normalize_path(dir)
+
+					if normalized ~= "" and vim.fn.isdirectory(normalized) == 1 and not seen[normalized] then
+						seen[normalized] = true
+						table.insert(search_dirs, normalized)
+					end
 				end
 			end
 		end
 	end
-end
-
---- Inicjalizacja pluginu (setup)
+end --- Inicjalizacja pluginu (setup)
 --- @param opts table|nil
 function M.setup(opts)
 	M.options = vim.tbl_deep_extend("force", {}, default_opts, opts or {})
