@@ -575,6 +575,7 @@ end
 --- Skanuje wszystkie katalogi `nvim_cfg/*/sessions` i dodaje je do listy wyszukiwania
 --- @param seen table
 --- @param search_dirs table
+
 local function add_nvim_cfg_session_dirs(seen, search_dirs)
 	local roots = {}
 
